@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>COW AI Cleaner 🐄</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        :root {
+            --primary: #1e3a8a;
+            --secondary: #3b82f6;
+            --background: #0f172a;
+            --glass: rgba(255, 255, 255, 0.05);
+            --glass-border: rgba(255, 255, 255, 0.1);
+        }
+
+        body {
+            background-color: var(--background);
+            color: #f8fafc;
+            font-family: 'Inter', system-ui, sans-serif;
+            margin: 0;
+            overflow-x: hidden;
+        }
+
+        .glow-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: -1;
+            background: radial-gradient(circle at 50% 50%, #1e40af 0%, #0f172a 70%);
+        }
+
+        .glass-panel {
+            background: var(--glass);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--secondary) 0%, var(--primary) 100%);
+            box-shadow: 0 4px 14px 0 rgba(59, 130, 246, 0.39);
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(59, 130, 246, 0.5);
+        }
+
+        .upload-zone {
+            border: 2px dashed rgba(255, 255, 255, 0.2);
+            transition: all 0.3s ease;
+        }
+
+        .upload-zone:hover {
+            border-color: var(--secondary);
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .animate-spin-slow {
+            animation: spin 3s linear infinite;
+        }
+
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="glow-bg"></div>
+
+    <div class="container mx-auto px-4 py-20 min-h-screen flex items-center justify-center">
+        <div class="glass-panel w-full max-w-2xl p-8 transform transition-all duration-500">
+            <header class="mb-10 text-center">
+                <div class="flex justify-center mb-4">
+                    <i data-lucide="image" class="text-blue-400 w-12 h-12"></i>
+                </div>
+                <h1 class="text-4xl font-extrabold tracking-tight mb-2">
+                    COW AI Cleaner
+                </h1>
+                <p class="text-blue-200/60 font-medium">
+                    Analyze & filter your cow datasets with YOLOv11
+                </p>
+            </header>
+
+            <div class="space-y-6">
+                <!-- Upload Area -->
+                <label id="upload-label" class="upload-zone cursor-pointer block p-10 rounded-2xl text-center group">
+                    <input type="file" id="file-input" class="hidden" accept=".zip">
+                    <div id="upload-placeholder">
+                        <i data-lucide="upload-cloud" class="mx-auto mb-4 text-blue-400 w-12 h-12 transition-transform group-hover:-translate-y-1"></i>
+                        <p class="text-lg font-bold">Select your Dataset ZIP</p>
+                        <p class="text-sm opacity-50 mt-1">Folders preserved • Max 15,000 images</p>
+                    </div>
+                    <div id="file-ready" class="hidden">
+                        <i data-lucide="check-circle" class="mx-auto mb-4 text-green-400 w-12 h-12"></i>
+                        <p id="filename-display" class="font-bold text-lg text-green-100"></p>
+                        <p class="text-sm text-green-400/60 mt-1">Ready for AI processing</p>
+                    </div>
+                </label>
+
+                <!-- Action Prompt -->
+                <div class="space-y-2">
+                    <label class="text-sm font-semibold opacity-60">Cleaning Action Prompt</label>
+                    <input type="text" id="prompt-input" 
+                        class="w-full bg-black/30 border border-white/10 rounded-xl px-4 py-3 outline-none focus:border-blue-500 transition-all"
+                        placeholder="e.g., delete all images that have multiple cows"
+                        value="delete all the images that has multiple cows">
+                </div>
+
+                <!-- Process Button -->
+                <button id="process-btn" class="btn-primary w-full py-4 rounded-xl font-bold flex items-center justify-center gap-2">
+                    <i data-lucide="zap" class="w-5 h-5"></i>
+                    Process & Clean Dataset
+                </button>
+
+                <!-- Loading State -->
+                <div id="loading-state" class="hidden space-y-4">
+                    <div class="bg-blue-500/10 border border-blue-500/20 rounded-xl p-4">
+                        <p id="status-text" class="text-blue-400 text-sm font-semibold flex items-center justify-center gap-2 mb-3">
+                            <i data-lucide="refresh-cw" class="animate-spin-slow w-4 h-4"></i>
+                            Initializing AI...
+                        </p>
+                        
+                        <!-- Progress Bar -->
+                        <div class="w-full bg-white/5 rounded-full h-2.5 overflow-hidden">
+                            <div id="progress-bar" class="bg-blue-500 h-full transition-all duration-500 w-0"></div>
+                        </div>
+                        
+                        <div class="flex justify-between mt-3 px-1">
+                            <span id="progress-count" class="text-xs opacity-80 font-bold">Waiting...</span>
+                            <span id="progress-percent" class="text-xs text-blue-400 font-bold">0%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Download Result -->
+                <div id="result-state" class="hidden mt-6 p-6 bg-green-500/10 border border-green-500/20 rounded-2xl flex items-center justify-between">
+                    <div>
+                        <p class="text-green-400 font-bold mb-1">Process Complete!</p>
+                        <p class="text-xs text-green-100/50">Filtered dataset is zipped and ready.</p>
+                    </div>
+                    <a id="download-link" href="#" class="bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-6 rounded-xl flex items-center gap-2 shadow-lg transition-transform hover:scale-105">
+                        <i data-lucide="download" class="w-5 h-5"></i>
+                        Download ZIP
+                    </a>
+                </div>
+
+                <div id="error-msg" class="hidden text-red-400 text-center text-sm py-2"></div>
+            </div>
+
+            <footer class="mt-12 text-center opacity-30 text-xs flex items-center justify-center gap-4">
+                <span>FastAPI Backend</span>
+                <span>•</span>
+                <span>Ultralytics AI</span>
+                <span>•</span>
+                <span>YOLOv11 Nano</span>
+            </footer>
+        </div>
+    </div>
+
+    <script>
+        const fileInput = document.getElementById('file-input');
+        const promptInput = document.getElementById('prompt-input');
+        const processBtn = document.getElementById('process-btn');
+        const loadingState = document.getElementById('loading-state');
+        const resultState = document.getElementById('result-state');
+        const filenameDisplay = document.getElementById('filename-display');
+        const uploadPlaceholder = document.getElementById('upload-placeholder');
+        const fileReady = document.getElementById('file-ready');
+        const downloadLink = document.getElementById('download-link');
+        const errorMsg = document.getElementById('error-msg');
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                filenameDisplay.innerText = e.target.files[0].name;
+                uploadPlaceholder.classList.add('hidden');
+                fileReady.classList.remove('hidden');
+                resultState.classList.add('hidden');
+                errorMsg.classList.add('hidden');
+            }
+        });
+
+        const statusText = document.getElementById('status-text');
+        const progressBar = document.getElementById('progress-bar');
+        const progressCount = document.getElementById('progress-count');
+        const progressPercent = document.getElementById('progress-percent');
+
+        async function updateStatus() {
+            try {
+                const response = await fetch('http://localhost:8000/status/');
+                const data = await response.json();
+                
+                if (data.status !== 'idle') {
+                    // Update UI text
+                    const statusMessages = {
+                        'uploading': 'Uploading dataset...',
+                        'extracting': 'Extracting images...',
+                        'processing': 'AI analyzing cow images...',
+                        'zipping': 'Packaging cleaned dataset...',
+                        'complete': 'Process complete!'
+                    };
+                    
+                    statusText.innerHTML = `<i data-lucide="refresh-cw" class="${data.status === 'complete' ? '' : 'animate-spin-slow'} w-4 h-4"></i> ${statusMessages[data.status] || 'Processing...'}`;
+                    lucide.createIcons();
+
+                    // Update Progress Bar
+                    progressBar.style.width = data.percent + '%';
+                    progressPercent.innerText = data.percent + '%';
+                    progressCount.innerText = `${data.current} / ${data.total} images`;
+
+                    if (data.status === 'complete') {
+                        downloadLink.href = 'http://localhost:8000' + data.download_url;
+                        resultState.classList.remove('hidden');
+                        loadingState.classList.add('hidden');
+                        processBtn.classList.remove('hidden');
+                        return true; // Finished
+                    }
+                }
+            } catch (err) {
+                console.error('Status fetch error:', err);
+            }
+            return false;
+        }
+
+        processBtn.addEventListener('click', async () => {
+            if (fileInput.files.length === 0) {
+                alert('Please select a ZIP file first.');
+                return;
+            }
+
+            processBtn.classList.add('hidden');
+            loadingState.classList.remove('hidden');
+            resultState.classList.add('hidden');
+            errorMsg.classList.add('hidden');
+            
+            // Reset Progress UI
+            progressBar.style.width = '0%';
+            progressPercent.innerText = '0%';
+            progressCount.innerText = '0 / 0 images';
+            statusText.innerText = 'Uploading dataset...';
+
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+            formData.append('prompt', promptInput.value);
+
+            // Start polling status
+            const statusInterval = setInterval(async () => {
+                const finished = await updateStatus();
+                if (finished) clearInterval(statusInterval);
+            }, 1000);
+
+            try {
+                const response = await fetch('http://localhost:8000/process-dataset/', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                if (!response.ok) {
+                    const data = await response.json();
+                    throw new Error(data.detail || 'Processing failed');
+                }
+                // The polling will handle the success state
+            } catch (err) {
+                clearInterval(statusInterval);
+                errorMsg.innerText = 'Error: ' + err.message;
+                errorMsg.classList.remove('hidden');
+                loadingState.classList.add('hidden');
+                processBtn.classList.remove('hidden');
+            }
+        });
+
+        // Initialize Icons
+        lucide.createIcons();
+    </script>
+</body>
+</html>
